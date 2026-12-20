@@ -144,3 +144,46 @@ python -m unittest discover tests -v
 - **Автор:** Ярославцева Дарья
 - **Группа:** ИТ-4
 - **Ссылка на репозиторий:** https://github.com/Iroslavtseva1Daria/task-tracker-cli
+
+
+## Логирование
+
+Используется стандартный модуль `logging` (настройка в `src/tasktrackercli/logger.py`, функция `setup_logging`).
+Формат строки: `[YYYY-MM-DD HH:MM:SS] [LEVEL] сообщение`.
+
+| Уровень | Что логируется | Где видно |
+|---------|----------------|-----------|
+| DEBUG | шаги конвейера, вызовы декоратора `log_calls`, работа анализатора | в файле всегда, в консоли только с флагом `-v` |
+| INFO | запуск, аргументы, загрузка и сохранение файла, завершение | консоль и файл |
+| WARNING | пустой файл, не заданы фильтры, неудачные попытки `retry` | консоль и файл |
+| ERROR | нет файла, папка вместо файла, битый JSON, нет прав | консоль и файл |
+
+Файл лога: `data/app.log` (режим дозаписи, в `.gitignore`). Без флага `-v` в консоли видны INFO, WARNING и ERROR, с `-v` добавляется DEBUG.
+
+```bash
+python main.py -i data/input.json --mode process --min-priority 5      # без DEBUG
+python main.py -i data/input.json --mode process --min-priority 5 -v   # с DEBUG
+```
+
+## Отладка
+
+Багнутый скрипт варианта Closure_2 лежит в `debugging/buggy_closure_2.py`, исправленная версия в `debugging/fixed_closure_2.py`.
+Отчёт с таблицей из 7 багов: `REPORT_DEBUGGING.md`.
+
+Как запустить отладчик в VS Code:
+
+1. Открыть файл и кликнуть слева от номера строки (появится красная точка, breakpoint).
+2. Нажать **F5** и выбрать **Python Debugger → Python File**.
+3. Выполнение остановится на точке. Пошаговое выполнение: **F10** (Step Over), **F11** (Step Into), **F5** (Continue).
+4. Значения смотреть в панелях **Variables** и **Watch**.
+
+## Профилирование
+
+```bash
+python profiling/make_big_data.py
+python -m cProfile -s cumulative main.py -i data/big_input.json --mode process --min-priority 5 --tag python
+python profiling/bench.py
+```
+
+`make_big_data.py` создаёт `data/big_input.json` на 200 000 задач (файл не коммитится), `bench.py` замеряет через `timeit` шаги и режимы `process`, `analyze`, `stats`.
+Результаты и рекомендации: `REPORT_PROFILING.md`.
