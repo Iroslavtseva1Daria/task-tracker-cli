@@ -53,19 +53,28 @@ def load_data(path: Path) -> Tuple[List[Dict[str, Any]], int]:
     Коды: 0 — успех или пустой файл (с предупреждением),
     1 — нет файла / это папка / нет прав, 3 — битый JSON или не массив.
     """
+    if path.is_dir():
+        print(f"Ошибка: '{path}' — это папка, а не файл. Укажите путь к файлу.")
+        write_log("ERROR", f"Путь указывает на папку: {path}")
+        return [], 1
+
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         print(f"Ошибка: файл '{path}' не существует. Проверьте путь (см. --help).")
-        return [], 1
-    except IsADirectoryError:
-        print(f"Ошибка: '{path}' — это папка, а не файл. Укажите путь к файлу.")
+        write_log("ERROR", f"Файл не найден: {path}")
         return [], 1
     except PermissionError:
         print(f"Ошибка: нет прав на чтение файла '{path}'.")
+        write_log("ERROR", f"Нет прав на чтение: {path}")
         return [], 1
+    except UnicodeDecodeError:
+        print(f"Ошибка: файл '{path}' не в кодировке UTF-8.")
+        write_log("ERROR", f"Неверная кодировка файла: {path}")
+        return [], 3
     except OSError as exc:
         print(f"Ошибка чтения файла '{path}': {exc}")
+        write_log("ERROR", f"Ошибка чтения {path}: {exc}")
         return [], 1
 
     if not text.strip():
