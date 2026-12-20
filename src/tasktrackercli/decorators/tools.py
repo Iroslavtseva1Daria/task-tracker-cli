@@ -1,17 +1,21 @@
 """Декораторы log_calls, count_calls, retry (задание 2 ЛР №8)."""
 
 import functools
+import logging
 from typing import Any, Callable
+
+logger = logging.getLogger(__name__)
 
 
 def log_calls(func: Callable) -> Callable:
-    """Печатает каждый вызов функции и её результат."""
+    """Логирует (уровень DEBUG) каждый вызов функции и её результат."""
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        print(f"[log_calls] вызов {func.__name__}(args={args!r}, kwargs={kwargs!r})")
+        logger.debug("[log_calls] вызов %s(args=%r, kwargs=%r)",
+                     func.__name__, args, kwargs)
         result = func(*args, **kwargs)
-        print(f"[log_calls] {func.__name__} -> {result!r}")
+        logger.debug("[log_calls] %s -> %r", func.__name__, result)
         return result
 
     return wrapper
@@ -45,6 +49,8 @@ def retry(times: int = 3) -> Callable:
                     return func(*args, **kwargs)
                 except Exception as exc:  # осознанный перехват: декоратор повторяет попытки
                     last_error = exc
+                    logger.warning("[retry] попытка %d/%d не удалась: %s",
+                                   attempt, times, exc)
             raise last_error
 
         return wrapper

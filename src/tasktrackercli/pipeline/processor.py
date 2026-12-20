@@ -1,8 +1,11 @@
 """Класс-конвейер обработки задач (задание 4 ЛР №8)."""
 
+import logging
 from typing import Callable, Iterable, Iterator, List
 
 from ..factories.transformers import Task
+
+logger = logging.getLogger(__name__)
 
 
 class TaskPipeline:
@@ -19,8 +22,14 @@ class TaskPipeline:
     def process(self, data: List[Task]) -> List[Task]:
         """Прогоняет данные через все шаги конвейера по порядку."""
         result = list(data)
-        for step in self._steps:
+        logger.debug("Конвейер запущен: %d шаг(ов), на входе %d задач",
+                     len(self._steps), len(result))
+        for number, step in enumerate(self._steps, start=1):
+            name = getattr(step, "__name__", str(step))
             result = step(result)
+            logger.debug("[шаг %d] %s -> осталось задач: %d",
+                         number, name, len(result))
+        logger.info("Конвейер завершён: итого %d задач", len(result))
         return result
 
     def __len__(self) -> int:

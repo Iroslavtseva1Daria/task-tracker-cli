@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Task Tracker CLI — консольная утилита для обработки списка задач.
 
-ЛР №10, вариант 2 (Closure_2: Задачи / Task Tracker).
+ЛР №10/11, вариант 2 (Closure_2: Задачи / Task Tracker).
 main.py не содержит логики обработки: он разбирает аргументы, читает файл,
 собирает конвейер из фабрик ЛР №8 и вызывает классы пакета tasktrackercli.
 """
 
 import argparse
 import json
+import logging
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Tuple
 
@@ -25,24 +25,13 @@ from tasktrackercli.factories import (  # noqa: E402
     create_sort_transformer,
     create_tag_filter,
 )
+from tasktrackercli.logger import setup_logging  # noqa: E402
 from tasktrackercli.pipeline import TaskPipeline  # noqa: E402
 
 DEFAULT_OUTPUT = ROOT / "data" / "output.json"
 LOG_FILE = ROOT / "data" / "app.log"
 
-
-# ------------------------------- журнал -------------------------------
-
-def write_log(level: str, message: str) -> None:
-    """Дописывает строку журнала в data/app.log (режим "a", формат с меткой времени)."""
-    try:
-        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(LOG_FILE, "a", encoding="utf-8") as log:
-            log.write(f"[{stamp}] [{level}] {message}\n")
-    except OSError:
-        # Журнал не должен ронять утилиту, если диск недоступен.
-        pass
+logger = logging.getLogger("tasktrackercli.cli")
 
 
 # ------------------------------- чтение/запись -------------------------------
@@ -54,44 +43,38 @@ def load_data(path: Path) -> Tuple[List[Dict[str, Any]], int]:
     1 — нет файла / это папка / нет прав, 3 — битый JSON или не массив.
     """
     if path.is_dir():
-        print(f"Ошибка: '{path}' — это папка, а не файл. Укажите путь к файлу.")
-        write_log("ERROR", f"Путь указывает на папку: {path}")
+        logger.error("'%s' — это папка, а не файл. Укажите путь к файлу.", path)
         return [], 1
 
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        print(f"Ошибка: файл '{path}' не существует. Проверьте путь (см. --help).")
-        write_log("ERROR", f"Файл не найден: {path}")
+        logger.error("Файл '%s' не существует. Проверьте путь (см. --help).", path)
         return [], 1
     except PermissionError:
-        print(f"Ошибка: нет прав на чтение файла '{path}'.")
-        write_log("ERROR", f"Нет прав на чтение: {path}")
+        logger.error("Нет прав на чтение файла '%s'.", path)
         return [], 1
     except UnicodeDecodeError:
-        print(f"Ошибка: файл '{path}' не в кодировке UTF-8.")
-        write_log("ERROR", f"Неверная кодировка файла: {path}")
+        logger.error("Файл '%s' не в кодировке UTF-8.", path)
         return [], 3
     except OSError as exc:
-        print(f"Ошибка чтения файла '{path}': {exc}")
-        write_log("ERROR", f"Ошибка чтения {path}: {exc}")
+        logger.error("Ошибка чтения файла '%s': %s", path, exc)
         return [], 1
 
     if not text.strip():
-        print(f"Предупреждение: файл '{path}' пустой — работаю с пустым списком задач.")
-        write_log("WARNING", f"Файл пустой: {path}")
+        logger.warning("Файл '%s' пустой — работаю с пустым списком задач.", path)
         return [], 0
 
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        print(f"Ошибка: файл '{path}' содержит некорректный JSON (строка {exc.lineno}).")
-        write_log("ERROR", f"Битый JSON в {path}: {exc}")
+        logger.error("Файл '%s' содержит некорректный JSON (строка %d).",
+                     path, exc.lineno)
         return [], 3
 
     if not isinstance(data, list):
-        print(f"Ошибка: в '{path}' ожидался JSON-массив задач, получено {type(data).__name__}.")
-        write_log("ERROR", f"Неверная структура данных в {path}")
+        logger.error("В '%s' ожидался JSON-массив задач, получено %s.",
+                     path, type(data).__name__)
         return [], 3
 
     return data, 0
@@ -107,12 +90,10 @@ def save_data(path: Path, data: List[Dict[str, Any]]) -> int:
         )
         return 0
     except PermissionError:
-        print(f"Ошибка: нет прав на запись в '{path}'. Выберите другую папку (-o).")
-        write_log("ERROR", f"Нет прав на запись: {path}")
+        logger.error("Нет прав на запись в '%s'. Выберите другую папку (-o).", path)
         return 2
     except OSError as exc:
-        print(f"Ошибка записи в '{path}': {exc}")
-        write_log("ERROR", f"Ошибка записи: {path}: {exc}")
+        logger.error("Ошибка записи в '%s': %s", path, exc)
         return 2
 
 
@@ -141,24 +122,16 @@ def mode_process(data: List[Dict[str, Any]], args: argparse.Namespace) -> List[D
     """Режим process: прогоняет данные через конвейер фильтров/преобразователей."""
     steps = build_steps(args)
     if not steps:
-        print("Предупреждение: фильтры не заданы — возвращаю данные без изменений.")
-        write_log("WARNING", "Фильтры не заданы, данные не изменяются")
+        logger.warning("Фильтры не заданы — возвращаю данные без изменений.")
         return data
 
-    pipeline = TaskPipeline(steps)
-    write_log("INFO", f"Конвейер собран: {len(pipeline)} шаг(а/ов)")
+    if args.verbose:
+        # Подробное логирование шагов: декоратор log_calls из ЛР №8
+        steps = [log_calls(step) for step in steps]
 
-    current = list(data)
-    for number, step in enumerate(pipeline, start=1):
-        if args.verbose:
-            # Подробное логирование шагов: декоратор log_calls из ЛР №8
-            step = log_calls(step)
-            current = step(current)
-            print(f"[шаг {number}] после преобразования осталось {len(current)} задач(и)")
-        else:
-            current = step(current)
-        write_log("INFO", f"Шаг {number} ({step.__name__}) -> {len(current)} задач")
-    return current
+    pipeline = TaskPipeline(steps)
+    logger.info("Конвейер собран: %d шаг(ов)", len(pipeline))
+    return pipeline.process(data)
 
 
 def mode_analyze(data: List[Dict[str, Any]], args: argparse.Namespace) -> List[Dict[str, Any]]:
@@ -166,12 +139,11 @@ def mode_analyze(data: List[Dict[str, Any]], args: argparse.Namespace) -> List[D
     steps = build_steps(args)
     analyzer = TaskAnalyzer(data)
     if not steps:
-        print("Предупреждение: преобразования не заданы — анализирую исходные данные.")
-        write_log("WARNING", "В режиме analyze не задано ни одного преобразования")
+        logger.warning("Преобразования не заданы — анализирую исходные данные.")
     else:
         for step in steps:
             analyzer(step)
-            write_log("INFO", f"Анализатор: {step.__name__} -> {len(analyzer)} задач")
+            logger.info("Анализатор: %s -> %d задач", step.__name__, len(analyzer))
 
     print("История операций:")
     for record in analyzer.history():
@@ -184,7 +156,7 @@ def mode_analyze(data: List[Dict[str, Any]], args: argparse.Namespace) -> List[D
 def mode_stats(data: List[Dict[str, Any]], args: argparse.Namespace) -> None:
     """Режим stats: выводит сводную статистику по задачам."""
     stats = compute_stats(data)
-    write_log("INFO", f"Режим stats: {stats['total']} задач")
+    logger.info("Режим stats: %d задач", stats["total"])
 
     print("Сводная статистика по задачам:")
     print(f"  Всего задач: {stats['total']}")
@@ -222,7 +194,7 @@ def parse_args(argv: List[str] = None) -> argparse.Namespace:
                         help="режим работы: process — конвейер фильтров, "
                              "analyze — история операций анализатора, stats — статистика")
     parser.add_argument("-v", "--verbose", action="store_true",
-                        help="подробный вывод каждого шага конвейера")
+                        help="подробный вывод (уровень DEBUG в консоли)")
 
     parser.add_argument("--min-priority", type=int, default=None,
                         help="оставить задачи с приоритетом не ниже N")
@@ -240,40 +212,38 @@ def parse_args(argv: List[str] = None) -> argparse.Namespace:
 def main() -> int:
     """Точка входа. Возвращает код выхода (0 — успех, 1/2/3 — ошибки)."""
     args = parse_args()
-    write_log("INFO", f"Запуск task-tracker-cli версии {__version__}")
-    write_log("INFO", f"Аргументы: {vars(args)}")
+    setup_logging(LOG_FILE, args.verbose)
+    logger.info("Запуск task-tracker-cli версии %s", __version__)
+    logger.info("Аргументы: %s", vars(args))
 
     input_path = Path(args.input)
     data, code = load_data(input_path)
     if code != 0:
-        write_log("ERROR", f"Завершение с ошибкой: не удалось загрузить {input_path}")
+        logger.error("Завершение с ошибкой: не удалось загрузить %s", input_path)
         return code
-    write_log("INFO", f"Загружен файл: {args.input} ({len(data)} задач, {input_path.stat().st_size} символов)")
-    if args.verbose:
-        print(f"Загружено задач: {len(data)} из {args.input}")
+    logger.info("Загружен файл: %s (%d задач, %d символов)",
+                args.input, len(data), input_path.stat().st_size)
 
     if args.mode == "process":
         result = mode_process(data, args)
         output_path = Path(args.output)
-        write_log("INFO", f"Сохранение результата в {output_path}")
+        logger.info("Сохранение результата в %s", output_path)
         save_code = save_data(output_path, result)
         if save_code != 0:
-            write_log("ERROR", "Завершение: ошибка записи")
+            logger.error("Завершение: ошибка записи")
             return save_code
-        if args.verbose:
-            print(f"Результат ({len(result)} задач) сохранён в {output_path}")
-        write_log("INFO", f"Сохранено: {output_path} ({len(result)} задач)")
-        write_log("INFO", "Завершение: код 0")
+        logger.info("Сохранено: %s (%d задач)", output_path, len(result))
+        logger.info("Завершение: код 0")
         return 0
 
     if args.mode == "analyze":
         mode_analyze(data, args)
-        write_log("INFO", "Завершение: код 0")
+        logger.info("Завершение: код 0")
         return 0
 
     # stats
     mode_stats(data, args)
-    write_log("INFO", "Завершение: код 0")
+    logger.info("Завершение: код 0")
     return 0
 
 

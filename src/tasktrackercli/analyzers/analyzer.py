@@ -1,8 +1,11 @@
 """Класс-анализатор задач (задание 3 ЛР №8) и сводная статистика."""
 
+import logging
 from typing import Any, Callable, Dict, List
 
 from ..factories.transformers import Task
+
+logger = logging.getLogger(__name__)
 
 
 class TaskAnalyzer:
@@ -23,6 +26,7 @@ class TaskAnalyzer:
         label = name or getattr(func, "__name__", "неизвестная операция")
         self._data = func(self._data)
         self._history.append(f"{label} -> осталось {len(self._data)} задач(и)")
+        logger.debug("Анализатор: %s -> %d задач", label, len(self._data))
         return self._data
 
     def history(self) -> List[str]:
@@ -52,6 +56,8 @@ def compute_stats(data: List[Task]) -> Dict[str, Any]:
     for task in data:
         for tag in task.get("tags", []):
             tags[tag] = tags.get(tag, 0) + 1
+    logger.debug("Статистика посчитана: %d задач, %d уникальных тегов",
+                 len(data), len(tags))
     return {
         "total": len(data),
         "done": sum(1 for task in data if task.get("done")),
