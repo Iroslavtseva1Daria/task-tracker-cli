@@ -11,3 +11,6 @@ venv/
 # Результаты работы утилиты
 data/output.json
 data/app.log
+*.prof
+*.out
+data/big_input.json
