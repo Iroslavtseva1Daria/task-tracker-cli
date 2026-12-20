@@ -141,6 +141,6 @@ python -m unittest discover tests -v
 
 ## Автор
 
-- **Автор:** Имя Фамилия
-- **Группа:** XXX-00
-- **Ссылка на репозиторий:** https://github.com/USERNAME/task-tracker-cli
+- **Автор:** Ярославцева Дарья
+- **Группа:** ИТ-4
+- **Ссылка на репозиторий:** https://github.com/Iroslavtseva1Daria/task-tracker-cli
