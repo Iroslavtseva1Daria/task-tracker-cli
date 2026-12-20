@@ -1,0 +1,58 @@
+[
+    {
+        "id": 1,
+        "title": "Сделать лабораторную по программированию",
+        "priority": 9,
+        "done": false,
+        "tags": [
+            "учёба",
+            "python"
+        ]
+    },
+    {
+        "id": 2,
+        "title": "Купить продукты",
+        "priority": 3,
+        "done": false,
+        "tags": [
+            "дом"
+        ]
+    },
+    {
+        "id": 3,
+        "title": "Прочитать книгу",
+        "priority": 5,
+        "done": true,
+        "tags": [
+            "отдых"
+        ]
+    },
+    {
+        "id": 4,
+        "title": "Написать отчёт на работе",
+        "priority": 8,
+        "done": false,
+        "tags": [
+            "работа",
+            "python"
+        ]
+    },
+    {
+        "id": 5,
+        "title": "Убрать комнату",
+        "priority": 2,
+        "done": true,
+        "tags": [
+            "дом"
+        ]
+    },
+    {
+        "id": 6,
+        "title": "Подготовиться к экзамену",
+        "priority": 10,
+        "done": false,
+        "tags": [
+            "учёба"
+        ]
+    }
+]
