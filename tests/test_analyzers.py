@@ -1,45 +1,50 @@
-"""Дымовые тесты класса-анализатора (задание 3 ЛР №8)."""
+"""Тесты класса TaskAnalyzer и функции compute_stats."""
 
-"""Тесты. Добавляет src в sys.path, чтобы импорты работали из корня проекта."""
+import pytest
 
-import sys
-from pathlib import Path
-
-SRC = Path(__file__).resolve().parent.parent / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-import unittest
-
-from tasktrackercli.analyzers import TaskAnalyzer
+from tasktrackercli.analyzers import TaskAnalyzer, compute_stats
 from tasktrackercli.factories import create_priority_filter
 
 
-class TestTaskAnalyzer(unittest.TestCase):
-    def setUp(self):
-        self.data = [
-            {"id": 1, "title": "A", "priority": 5, "tags": []},
-            {"id": 2, "title": "B", "priority": 2, "tags": []},
-        ]
-
-    def test_len(self):
-        self.assertEqual(len(TaskAnalyzer(self.data)), 2)
-
-    def test_call_applies_and_records(self):
-        analyzer = TaskAnalyzer(self.data)
-        analyzer(create_priority_filter(3))
-        self.assertEqual(len(analyzer), 1)
-        self.assertEqual(len(analyzer.history()), 1)
-
-    def test_history_is_copy(self):
-        analyzer = TaskAnalyzer(self.data)
-        history = analyzer.history()
-        history.append("мусор")
-        self.assertEqual(len(analyzer.history()), 0)
-
-    def test_str(self):
-        self.assertIn("TaskAnalyzer", str(TaskAnalyzer(self.data)))
+@pytest.fixture
+def tasks():
+    return [
+        {"id": 1, "title": "A", "priority": 5, "done": True, "tags": ["home"]},
+        {"id": 2, "title": "B", "priority": 2, "done": False, "tags": ["home"]},
+    ]
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.fixture
+def analyzer(tasks):
+    """Фикстура может использовать другую фикстуру."""
+    return TaskAnalyzer(tasks)
+
+
+def test_len_returns_number_of_tasks(analyzer):
+    assert len(analyzer) == 2
+
+
+def test_call_applies_transform(analyzer):
+    analyzer(create_priority_filter(3))
+    assert len(analyzer) == 1
+
+
+def test_call_adds_record_to_history(analyzer):
+    analyzer(create_priority_filter(3))
+    assert analyzer.history() == ["priority_filter -> осталось 1 задач(и)"]
+
+
+def test_history_returns_copy(analyzer):
+    analyzer.history().append("мусор")
+    assert analyzer.history() == []
+
+
+def test_str_is_readable(analyzer):
+    assert str(analyzer) == "TaskAnalyzer(задач=2, операций=0)"
+
+
+def test_compute_stats_counts_tasks_and_tags(tasks):
+    stats = compute_stats(tasks)
+    assert stats["total"] == 2
+    assert stats["done"] == 1
+    assert stats["top_tags"] == [("home", 2)]

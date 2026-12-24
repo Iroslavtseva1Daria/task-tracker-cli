@@ -1,15 +1,6 @@
-"""Дымовые тесты фабрик-замыканий (задание 1 ЛР №8)."""
+"""Тесты фабрик-замыканий."""
 
-"""Тесты. Добавляет src в sys.path, чтобы импорты работали из корня проекта."""
-
-import sys
-from pathlib import Path
-
-SRC = Path(__file__).resolve().parent.parent / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-import unittest
+import pytest
 
 from tasktrackercli.factories import (
     create_done_filter,
@@ -19,53 +10,58 @@ from tasktrackercli.factories import (
     create_tag_filter,
 )
 
-TASKS = [
-    {"id": 1, "title": "A", "priority": 9, "done": False, "tags": ["home"]},
-    {"id": 2, "title": "B", "priority": 3, "done": True, "tags": ["study"]},
-    {"id": 3, "title": "C", "priority": 7, "done": False, "tags": ["study", "work"]},
-]
+
+@pytest.fixture
+def tasks():
+    """Свежий список задач для каждого теста."""
+    return [
+        {"id": 1, "title": "A", "priority": 9, "done": False, "tags": ["home"]},
+        {"id": 2, "title": "B", "priority": 3, "done": True, "tags": ["study"]},
+        {"id": 3, "title": "C", "priority": 7, "done": False, "tags": ["study", "work"]},
+    ]
 
 
-class TestPriorityFilter(unittest.TestCase):
-    def test_filters_correctly(self):
-        f = create_priority_filter(5)
-        self.assertEqual([t["id"] for t in f(TASKS)], [1, 3])
-
-    def test_empty_input(self):
-        self.assertEqual(create_priority_filter(10)([]), [])
+def get_ids(result):
+    """Оставляет только id задач, чтобы удобнее сравнивать."""
+    return [task["id"] for task in result]
 
 
-class TestDoneFilter(unittest.TestCase):
-    def test_keeps_only_done(self):
-        self.assertEqual([t["id"] for t in create_done_filter(True)(TASKS)], [2])
-
-    def test_keeps_only_pending(self):
-        self.assertEqual([t["id"] for t in create_done_filter(False)(TASKS)], [1, 3])
-
-
-class TestTagFilter(unittest.TestCase):
-    def test_by_tag(self):
-        self.assertEqual([t["id"] for t in create_tag_filter("study")(TASKS)], [2, 3])
+@pytest.mark.parametrize("min_priority, expected", [
+    (1, [1, 2, 3]),
+    (5, [1, 3]),
+    (9, [1]),
+    (10, []),
+])
+def test_priority_filter_keeps_high_priority(tasks, min_priority, expected):
+    assert get_ids(create_priority_filter(min_priority)(tasks)) == expected
 
 
-class TestSortTransformer(unittest.TestCase):
-    def test_sorts_by_priority(self):
-        result = create_sort_transformer("priority")(TASKS)
-        self.assertEqual([t["priority"] for t in result], [3, 7, 9])
-
-    def test_reverse(self):
-        result = create_sort_transformer("priority", reverse=True)(TASKS)
-        self.assertEqual([t["priority"] for t in result], [9, 7, 3])
+@pytest.mark.parametrize("done, expected", [(True, [2]), (False, [1, 3])])
+def test_done_filter_keeps_tasks_with_status(tasks, done, expected):
+    assert get_ids(create_done_filter(done)(tasks)) == expected
 
 
-class TestCreatePipeline(unittest.TestCase):
-    def test_composes_filters(self):
-        p = create_pipeline(create_priority_filter(5), create_tag_filter("study"))
-        self.assertEqual([t["id"] for t in p(TASKS)], [3])
-
-    def test_empty_pipeline_returns_data(self):
-        self.assertEqual(create_pipeline()(TASKS), TASKS)
+def test_tag_filter_keeps_tasks_with_tag(tasks):
+    assert get_ids(create_tag_filter("study")(tasks)) == [2, 3]
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_sort_transformer_sorts_ascending(tasks):
+    assert get_ids(create_sort_transformer("priority")(tasks)) == [2, 3, 1]
+
+
+def test_sort_transformer_sorts_descending(tasks):
+    result = create_sort_transformer("priority", reverse=True)(tasks)
+    assert get_ids(result) == [1, 3, 2]
+
+
+def test_two_filters_work_independently(tasks):
+    low = create_priority_filter(3)
+    high = create_priority_filter(8)
+    assert len(low(tasks)) == 3
+    assert len(high(tasks)) == 1
+
+
+def test_create_pipeline_applies_in_order():
+    add_first = lambda items: items + ["first"]
+    add_second = lambda items: items + ["second"]
+    assert create_pipeline(add_first, add_second)([]) == ["first", "second"]
