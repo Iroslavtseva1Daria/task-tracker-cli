@@ -59,7 +59,7 @@ task-tracker-cli/
 Требуется **Python 3.9+**. Внешних зависимостей нет — только стандартная библиотека.
 
 ```bash
-git clone https://github.com/USERNAME/task-tracker-cli.git
+git clone https://github.com/Iroslavtseva1Daria/task-tracker-cli.git
 cd task-tracker-cli
 ```
 
@@ -133,11 +133,22 @@ python main.py --help
 | 2 | нет прав на запись результата |
 | 3 | битый JSON или неверная структура данных |
 
-## Как запустить тесты
+## Тестирование
 
 ```bash
-python -m unittest discover tests -v
+pip install -r requirements.txt
+pytest tests/ -v
 ```
+
+## Покрытие кода
+
+```bash
+coverage run -m pytest tests/ -v
+coverage report
+coverage html
+```
+
+Результат: 50 тестов проходят, общее покрытие 95%. Подробнее в `REPORT_COVERAGE.md`.
 
 ## Автор
 
