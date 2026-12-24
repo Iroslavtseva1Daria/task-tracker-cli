@@ -14,3 +14,8 @@ data/app.log
 *.prof
 *.out
 data/big_input.json
+
+# Тесты и покрытие
+.pytest_cache/
+.coverage
+htmlcov/
