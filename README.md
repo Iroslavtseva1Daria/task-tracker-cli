@@ -26,7 +26,7 @@ task-tracker-cli/
 ├── .gitignore
 ├── main.py                  # точка входа (CLI на argparse)
 ├── data/
-│   ├── input.json           # входные данные (коммитятся)
+│   ├── input.json           # входные данные 
 │   ├── output.json          # результат (в .gitignore)
 │   └── app.log              # журнал работы (в .gitignore)
 ├── examples/
